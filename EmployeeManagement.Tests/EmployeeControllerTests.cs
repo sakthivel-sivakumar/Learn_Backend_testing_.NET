@@ -265,4 +265,59 @@ public class EmployeeControllerTests
             Times.Never
         );
     }
+
+    [Fact]
+    public async Task Create_CapturesEmployeeDetails()
+    {
+        // Arrange
+        CreateEmployeeDto? capturedEmployee = null;
+
+        var mock = new Mock<IEmployeeService>();
+
+        mock.Setup(s => s.AddAsync(It.IsAny<CreateEmployeeDto>()))
+            .Callback<CreateEmployeeDto>(dto => capturedEmployee = dto)
+            .ReturnsAsync((CreateEmployeeDto dto) => new EmployeeDto
+            {
+                Id = 10,
+                Name = dto.Name
+            });
+
+        var controller = new EmployeesController(mock.Object, CreateLogger());
+
+        var request = new CreateEmployeeDto
+        {
+            Name = "Sakthi",
+            Email = "sakthi@test.com",
+            Salary = 40000,
+            Department = "IT"
+        };
+
+        // Act
+        await controller.Create(request);
+
+        // Assert
+        Assert.NotNull(capturedEmployee);
+        Assert.Equal("Sakthi", capturedEmployee.Name);
+        Assert.Equal("IT", capturedEmployee.Department);
+    }
+
+    [Fact]
+    public async Task GetAll_VerifiesNoUnexpectedCalls()
+    {
+        // Arrange
+        var mock = new Mock<IEmployeeService>();
+
+        mock.Setup(s => s.GetAllAsync())
+            .ReturnsAsync(new List<EmployeeDto>());
+
+        var controller = new EmployeesController(mock.Object, CreateLogger());
+
+        // Act
+        await controller.GetAll();
+
+        // Assert
+        mock.Verify(s => s.GetAllAsync(), Times.Once);
+
+        mock.VerifyNoOtherCalls();
+    }
 }

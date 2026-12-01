@@ -457,3 +457,143 @@ This test verifies that GetAllAsync() was invoked exactly twice.
 4. Times.Exactly(n) checks a specific invocation count.
 5. Verification is useful when dependency interaction is part of the expected behavior.
 6. Verification is not required in every unit test; use it when the interaction matters.
+
+
+
+## 11. Callback(), Argument Capture and VerifyNoOtherCalls()
+
+### 11.1 Callback()
+
+Callback() allows us to execute additional logic whenever a mocked method is invoked.
+
+It is commonly used to capture method arguments and inspect the values passed by the application.
+
+**Syntax:**
+
+```csharp
+mock.Setup(x => x.Method(It.IsAny<T>()))
+    .Callback<T>(argument =>
+    {
+        // Additional logic
+    });
+```
+
+### 11.2 Argument Capture
+
+Argument capture allows us to store the actual object passed to a mocked dependency and verify its properties.
+
+**Example – Capture Employee Details**
+
+```csharp
+[Fact]
+public async Task Create_CapturesEmployeeDetails()
+{
+    // Arrange
+    CreateEmployeeDto? capturedEmployee = null;
+
+    var mock = new Mock<IEmployeeService>();
+
+    mock.Setup(s => s.AddAsync(It.IsAny<CreateEmployeeDto>()))
+        .Callback<CreateEmployeeDto>(
+            dto => capturedEmployee = dto
+        )
+        .ReturnsAsync((CreateEmployeeDto dto) =>
+            new EmployeeDto
+            {
+                Id = 10,
+                Name = dto.Name
+            });
+
+    var controller = new EmployeesController(
+        mock.Object,
+        CreateLogger()
+    );
+
+    var request = new CreateEmployeeDto
+    {
+        Name = "Sakthi",
+        Email = "sakthi@test.com",
+        Salary = 40000,
+        Department = "IT"
+    };
+
+    // Act
+    await controller.Create(request);
+
+    // Assert
+    Assert.NotNull(capturedEmployee);
+    Assert.Equal("Sakthi", capturedEmployee.Name);
+    Assert.Equal("IT", capturedEmployee.Department);
+}
+```
+
+**Execution Flow:**
+
+1. Declare a variable to capture the employee DTO.
+2. Configure the mocked AddAsync() method.
+3. Callback() captures the actual DTO passed to AddAsync().
+4. The controller invokes the service method.
+5. Verify the captured employee details using assertions.
+
+### 11.3 VerifyNoOtherCalls()
+
+VerifyNoOtherCalls() checks whether any additional unverified method invocations occurred on the mock.
+
+**Example:**
+
+```csharp
+[Fact]
+public async Task GetAll_VerifiesNoUnexpectedCalls()
+{
+    // Arrange
+    var mock = new Mock<IEmployeeService>();
+
+    mock.Setup(s => s.GetAllAsync())
+        .ReturnsAsync(new List<EmployeeDto>());
+
+    var controller = new EmployeesController(
+        mock.Object,
+        CreateLogger()
+    );
+
+    // Act
+    await controller.GetAll();
+
+    // Assert
+    mock.Verify(
+        s => s.GetAllAsync(),
+        Times.Once
+    );
+
+    mock.VerifyNoOtherCalls();
+}
+```
+
+**How it works:**
+
+1. The controller invokes GetAllAsync().
+2. Verify() confirms that GetAllAsync() was called exactly once.
+3. VerifyNoOtherCalls() checks for any other unverified invocations.
+4. If an unexpected or unverified invocation exists, Moq throws a MockException.
+
+**Important Points:**
+
+- Verify expected method calls before using VerifyNoOtherCalls().
+- Setup() alone does not count as a method invocation.
+- Use VerifyNoOtherCalls() when all interactions with a mock are known and expected.
+- It makes tests stricter, so use it carefully.
+
+### 11.4 Key Takeaways
+
+| Concept | Purpose |
+|---|---|
+| Callback() | Executes additional logic when a mocked method is called |
+| Argument Capture | Captures and inspects actual method arguments |
+| VerifyNoOtherCalls() | Detects unexpected or unverified mock invocations |
+
+### Topics Covered
+
+- Callback()
+- Callback<T>()
+- Argument Capture
+- VerifyNoOtherCalls()
