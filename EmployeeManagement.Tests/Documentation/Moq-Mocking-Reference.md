@@ -208,3 +208,87 @@ public async Task GetById_Negative_ReturnsBadRequest()
 - Returns()
 - ReturnsAsync()
 - ThrowsAsync()
+
+
+
+## 9. Argument Matchers in Moq
+
+Argument matchers allow us to configure mock behavior based on method arguments.
+
+### 9.1 It.IsAny<T>()
+
+It.IsAny<T>() matches any argument of the specified type.
+
+Example:
+
+```csharp
+mock.Setup(s => s.GetByIdAsync(It.IsAny<int>()))
+    .ReturnsAsync((EmployeeDto?)null);
+```
+
+This setup matches any integer ID.
+
+### 9.2 It.Is<T>()
+
+It.Is<T>() matches arguments that satisfy a specified condition.
+
+Example:
+
+```csharp
+mock.Setup(s => s.GetByIdAsync(It.Is<int>(id => id <= 0)))
+    .ThrowsAsync(new ArgumentException("Id must be positive"));
+```
+
+This setup matches IDs less than or equal to zero.
+
+### 9.3 Using the Matched Argument
+
+```csharp
+mock.Setup(s => s.GetByIdAsync(It.Is<int>(id => id > 0)))
+    .ReturnsAsync((int id) => new EmployeeDto
+    {
+        Id = id,
+        Name = "Sakthi"
+    });
+```
+
+The matched ID is used to generate the response dynamically.
+
+### 9.4 Practical Test
+
+```csharp
+[Fact]
+public async Task GetById_PositiveId_ReturnsExpectedEmployee()
+{
+    var mock = new Mock<IEmployeeService>();
+
+    mock.Setup(s => s.GetByIdAsync(It.Is<int>(id => id > 0)))
+        .ReturnsAsync((int id) => new EmployeeDto
+        {
+            Id = id,
+            Name = "Sakthi"
+        });
+
+    var controller = new EmployeesController(mock.Object, CreateLogger());
+
+    var result = await controller.GetById(25);
+
+    var okResult = Assert.IsType<OkObjectResult>(result);
+    var employee = Assert.IsType<EmployeeDto>(okResult.Value);
+
+    Assert.Equal(25, employee.Id);
+}
+```
+
+### 9.5 Difference
+
+| Method | Purpose |
+|---|---|
+| It.IsAny<T>() | Matches any argument of type T |
+| It.Is<T>() | Matches arguments satisfying a condition |
+
+### Key Takeaways
+
+- Use It.IsAny<T>() when the exact argument does not matter.
+- Use It.Is<T>() when matching requires a condition.
+- Matched arguments can be used to generate dynamic mock responses.
