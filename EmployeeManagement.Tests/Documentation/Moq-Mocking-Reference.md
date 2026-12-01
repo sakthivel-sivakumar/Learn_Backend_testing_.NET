@@ -597,3 +597,136 @@ public async Task GetAll_VerifiesNoUnexpectedCalls()
 - Callback<T>()
 - Argument Capture
 - VerifyNoOtherCalls()
+
+
+
+## 12. Strict Mocking and Exception Scenarios
+
+### 12.1 MockBehavior
+
+Moq provides different mock behaviors to control how unconfigured method calls are handled.
+
+| Mock Behavior | Description |
+|---|---|
+| MockBehavior.Loose | Unconfigured method calls return default values |
+| MockBehavior.Strict | Unconfigured method calls throw MockException |
+
+By default, Moq uses MockBehavior.Loose.
+
+### 12.2 Creating a Strict Mock
+
+**Syntax:**
+
+```csharp
+var mock = new Mock<IEmployeeService>(MockBehavior.Strict);
+```
+
+A strict mock requires every invoked method to have an explicit setup.
+
+If an unconfigured method is called, Moq throws a MockException.
+
+### 12.3 Practical Example – Strict Mock
+
+```csharp
+[Fact]
+public async Task GetAll_WithStrictMock_ReturnsOk()
+{
+    // Arrange
+    var mock = new Mock<IEmployeeService>(MockBehavior.Strict);
+
+    mock.Setup(s => s.GetAllAsync())
+        .ReturnsAsync(new List<EmployeeDto>());
+
+    var controller = new EmployeesController(
+        mock.Object,
+        CreateLogger()
+    );
+
+    // Act
+    var result = await controller.GetAll();
+
+    // Assert
+    Assert.IsType<OkObjectResult>(result);
+
+    mock.Verify(s => s.GetAllAsync(), Times.Once);
+    mock.VerifyNoOtherCalls();
+}
+```
+
+**Explanation:**
+
+1. Create a mock using MockBehavior.Strict.
+2. Configure GetAllAsync().
+3. Invoke the controller action.
+4. The configured method executes successfully.
+5. Any other unconfigured method invocation throws MockException.
+
+### 12.4 Exception Scenarios with Strict Mock
+
+Strict mocks can also be configured to throw specific exceptions.
+
+**Example – Service Throws ArgumentException**
+
+```csharp
+[Fact]
+public async Task GetById_ServiceThrowsException_ReturnsBadRequest()
+{
+    // Arrange
+    var mock = new Mock<IEmployeeService>(MockBehavior.Strict);
+
+    mock.Setup(s => s.GetByIdAsync(-1))
+        .ThrowsAsync(
+            new ArgumentException("Id must be positive")
+        );
+
+    var controller = new EmployeesController(
+        mock.Object,
+        CreateLogger()
+    );
+
+    // Act
+    var result = await controller.GetById(-1);
+
+    // Assert
+    Assert.IsType<BadRequestObjectResult>(result);
+
+    mock.Verify(s => s.GetByIdAsync(-1), Times.Once);
+    mock.VerifyNoOtherCalls();
+}
+```
+
+This test verifies that the service exception is handled by the controller and converted into a BadRequest response.
+
+### 12.5 When Should We Use Strict Mocking?
+
+- When unexpected dependency calls must be detected.
+- When all expected interactions are known.
+- When testing important service interactions.
+- When strict control over mock behavior is required.
+
+**Important Considerations:**
+
+- Every invoked method must have a matching setup.
+- Strict mocks throw MockException for unconfigured calls.
+- Use strict mocking selectively because excessive strictness can make tests brittle.
+- Loose mocking is generally more flexible for tests where all interactions do not need to be specified.
+
+### 12.6 Key Takeaways
+
+| Concept | Purpose |
+|---|---|
+| MockBehavior.Loose | Allows unconfigured calls with default return values |
+| MockBehavior.Strict | Throws an exception for unconfigured calls |
+| ThrowsAsync() | Simulates exceptions from asynchronous methods |
+| MockException | Exception raised by Moq for unexpected strict-mock calls |
+| VerifyNoOtherCalls() | Checks for unverified mock invocations |
+
+### Topics Covered
+
+- MockBehavior.Loose
+- MockBehavior.Strict
+- Strict Mock Creation
+- Unexpected Method Calls
+- Exception Scenarios
+- MockException
+

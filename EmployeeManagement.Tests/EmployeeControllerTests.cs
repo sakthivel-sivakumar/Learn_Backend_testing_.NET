@@ -320,4 +320,54 @@ public class EmployeeControllerTests
 
         mock.VerifyNoOtherCalls();
     }
+
+    [Fact]
+    public async Task GetAll_WithStrictMock_ReturnsOk()
+    {
+        // Arrange
+        var mock = new Mock<IEmployeeService>(MockBehavior.Strict);
+
+        mock.Setup(s => s.GetAllAsync())
+            .ReturnsAsync(new List<EmployeeDto>());
+
+        var controller = new EmployeesController(
+            mock.Object,
+            CreateLogger()
+        );
+
+        // Act
+        var result = await controller.GetAll();
+
+        // Assert
+        Assert.IsType<OkObjectResult>(result);
+
+        mock.Verify(s => s.GetAllAsync(), Times.Once);
+        mock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task GetById_ServiceThrowsException_ReturnsBadRequest()
+    {
+        // Arrange
+        var mock = new Mock<IEmployeeService>(MockBehavior.Strict);
+
+        mock.Setup(s => s.GetByIdAsync(-1))
+            .ThrowsAsync(
+                new ArgumentException("Id must be positive")
+            );
+
+        var controller = new EmployeesController(
+            mock.Object,
+            CreateLogger()
+        );
+
+        // Act
+        var result = await controller.GetById(-1);
+
+        // Assert
+        Assert.IsType<BadRequestObjectResult>(result);
+
+        mock.Verify(s => s.GetByIdAsync(-1), Times.Once);
+        mock.VerifyNoOtherCalls();
+    }
 }
