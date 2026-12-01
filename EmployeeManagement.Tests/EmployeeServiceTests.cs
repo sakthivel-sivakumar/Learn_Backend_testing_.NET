@@ -151,4 +151,24 @@ public class EmployeeServiceTests
         var (s, conn) = CreateFreshService();
         using (conn) { Assert.False(await s.DeleteAsync(9999)); }
     }
+
+    [Fact]
+    public async Task GetById_ValidId_VerifiesEmployeeDetails()
+    {
+        // Arrange
+        var (service, connection) = CreateFreshService();
+
+        using (connection)
+        {
+            // Act
+            var result = await service.GetByIdAsync(1);
+
+            // Assert
+            Assert.NotNull(result);
+            Assert.Equal("Sakthi", result.Name);
+            Assert.NotEqual("Alice", result.Name);
+            Assert.True(result.Salary > 0);
+            Assert.False(result.Salary < 0);
+        }
+    }
 }
