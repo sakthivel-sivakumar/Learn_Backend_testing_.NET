@@ -13,6 +13,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
+using Microsoft.AspNetCore.Identity;
+using EmployeeManagement.API.Models;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // 1. Controllers
@@ -42,6 +45,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // 5. Dependency Injection
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 // 6. JWT Authentication
 var jwtKey = builder.Configuration["Jwt:Key"]
@@ -72,6 +76,8 @@ builder.Services.AddAuthentication(
 // 7. Authorization
 builder.Services.AddAuthorization();
 
+
+
 // 8. Build application
 var app = builder.Build();
 
@@ -79,9 +85,46 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
-}
 
+    db.Database.EnsureCreated();
+
+    var passwordHasher = scope.ServiceProvider
+        .GetRequiredService<IPasswordHasher<User>>();
+
+    var defaultUsers = new[]
+    {
+        new { Username = "admin", Password = "admin123", Role = "Admin" },
+        new { Username = "user", Password = "user123", Role = "User" }
+    };
+
+    foreach (var item in defaultUsers)
+    {
+        var existingUser = db.Users
+            .FirstOrDefault(u => u.Username == item.Username);
+
+        if (existingUser == null)
+        {
+            var newUser = new User
+            {
+                Username = item.Username,
+                Role = item.Role
+            };
+
+            newUser.PasswordHash = passwordHasher.HashPassword(
+                newUser, item.Password);
+
+            db.Users.Add(newUser);
+        }
+        else if (existingUser.PasswordHash == item.Password)
+        {
+            // Upgrade existing plain-text seeded password
+            existingUser.PasswordHash = passwordHasher.HashPassword(
+                existingUser, item.Password);
+        }
+    }
+
+    db.SaveChanges();
+}
 // 10. Middleware pipeline
 if (app.Environment.IsDevelopment())
 {
