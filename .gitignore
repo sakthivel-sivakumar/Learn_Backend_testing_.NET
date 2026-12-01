@@ -1,0 +1,29 @@
+# Visual Studio
+.vs/
+*.suo
+*.user
+
+# Build output
+**/bin/
+**/obj/
+
+# Test results
+**/TestResults/
+
+# Database files
+*.db
+*.db-shm
+*.db-wal
+
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+secrets.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local project generation script
+/create.ps1
