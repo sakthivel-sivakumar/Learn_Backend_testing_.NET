@@ -215,4 +215,54 @@ public class EmployeeControllerTests
 
         Assert.Equal(25, employee.Id);
     }
+
+    [Fact]
+    public async Task GetAll_CallsServiceExactlyOnce()
+    {
+        // Arrange
+        var mock = new Mock<IEmployeeService>();
+
+        mock.Setup(s => s.GetAllAsync())
+            .ReturnsAsync(new List<EmployeeDto>());
+
+        var controller = new EmployeesController(
+            mock.Object,
+            CreateLogger()
+        );
+
+        // Act
+        await controller.GetAll();
+
+        // Assert
+        mock.Verify(
+            s => s.GetAllAsync(),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task GetById_Invalid_DoesNotCallDelete()
+    {
+        // Arrange
+        var mock = new Mock<IEmployeeService>();
+
+        mock.Setup(s => s.GetByIdAsync(999))
+            .ReturnsAsync((EmployeeDto?)null);
+
+        var controller = new EmployeesController(
+            mock.Object,
+            CreateLogger()
+        );
+
+        // Act
+        var result = await controller.GetById(999);
+
+        // Assert
+        Assert.IsType<NotFoundObjectResult>(result);
+
+        mock.Verify(
+            s => s.DeleteAsync(It.IsAny<int>()),
+            Times.Never
+        );
+    }
 }

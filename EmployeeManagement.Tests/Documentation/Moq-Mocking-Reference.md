@@ -292,3 +292,168 @@ public async Task GetById_PositiveId_ReturnsExpectedEmployee()
 - Use It.IsAny<T>() when the exact argument does not matter.
 - Use It.Is<T>() when matching requires a condition.
 - Matched arguments can be used to generate dynamic mock responses.
+
+
+
+## 10. Verification in Moq
+
+Verification in Moq is used to check whether a mocked method was called during test execution.
+
+While assertions check the output of a method, verification checks interactions between the class under test and its dependencies.
+
+### 10.1 Why Do We Need Verification?
+
+Consider an EmployeesController that depends on IEmployeeService.
+
+When GetAll() is called, we expect the controller to invoke GetAllAsync() on the service.
+
+Checking only the HTTP response does not guarantee that the service method was actually called.
+
+Moq verification helps ensure that the expected dependency interactions take place.
+
+### 10.2 Verify() Method
+
+Verify() checks whether a particular method was invoked on a mock object.
+
+Syntax:
+
+```csharp
+mock.Verify(
+    s => s.GetAllAsync(),
+    Times.Once
+);
+```
+
+Explanation:
+
+- Verify() checks the method invocation.
+- s => s.GetAllAsync() identifies the method.
+- Times.Once specifies the expected invocation count.
+
+### 10.3 Times.Once
+
+Times.Once verifies that a method was called exactly one time.
+
+Example:
+
+```csharp
+[Fact]
+public async Task GetAll_CallsServiceExactlyOnce()
+{
+    var mock = new Mock<IEmployeeService>();
+
+    mock.Setup(s => s.GetAllAsync())
+        .ReturnsAsync(new List<EmployeeDto>());
+
+    var controller = new EmployeesController(
+        mock.Object,
+        CreateLogger()
+    );
+
+    await controller.GetAll();
+
+    mock.Verify(
+        s => s.GetAllAsync(),
+        Times.Once
+    );
+}
+```
+
+This test verifies that GetAllAsync() is called exactly once when the controller's GetAll() method executes.
+
+### 10.4 Times.Never
+
+Times.Never verifies that a method was not called at all.
+
+Example:
+
+```csharp
+[Fact]
+public async Task GetById_Invalid_DoesNotCallDelete()
+{
+    var mock = new Mock<IEmployeeService>();
+
+    mock.Setup(s => s.GetByIdAsync(999))
+        .ReturnsAsync((EmployeeDto?)null);
+
+    var controller = new EmployeesController(
+        mock.Object,
+        CreateLogger()
+    );
+
+    var result = await controller.GetById(999);
+
+    Assert.IsType<NotFoundObjectResult>(result);
+
+    mock.Verify(
+        s => s.DeleteAsync(It.IsAny<int>()),
+        Times.Never
+    );
+}
+```
+
+This test verifies that:
+
+- The requested employee is not found.
+- The controller returns NotFound.
+- DeleteAsync() is never called.
+
+### 10.5 Times.Exactly()
+
+Times.Exactly(n) verifies that a method was called a specific number of times.
+
+Example:
+
+```csharp
+[Fact]
+public async Task GetAll_CallsServiceExactlyTwice()
+{
+    var mock = new Mock<IEmployeeService>();
+
+    mock.Setup(s => s.GetAllAsync())
+        .ReturnsAsync(new List<EmployeeDto>());
+
+    var controller = new EmployeesController(
+        mock.Object,
+        CreateLogger()
+    );
+
+    await controller.GetAll();
+    await controller.GetAll();
+
+    mock.Verify(
+        s => s.GetAllAsync(),
+        Times.Exactly(2)
+    );
+}
+```
+
+This test verifies that GetAllAsync() was invoked exactly twice.
+
+### 10.6 Common Verification Options
+
+| Verification | Purpose |
+|---|---|
+| Times.Once | Method must be called exactly once |
+| Times.Never | Method must not be called |
+| Times.Exactly(n) | Method must be called exactly n times |
+| Times.AtLeastOnce | Method must be called one or more times |
+| Times.AtMost(n) | Method must not be called more than n times |
+| Times.Between(min, max, Range.Inclusive) | Method must be called within the specified range |
+
+### 10.7 Assertions vs Verification
+
+| Assertions | Verification |
+|---|---|
+| Checks the result of an operation | Checks interactions with dependencies |
+| Example: Assert.IsType<OkObjectResult>() | Example: mock.Verify(...) |
+| Validates returned values | Validates method invocations |
+
+### Key Takeaways
+
+1. Verify() checks whether a mocked method was called.
+2. Times.Once ensures exactly one invocation.
+3. Times.Never ensures zero invocations.
+4. Times.Exactly(n) checks a specific invocation count.
+5. Verification is useful when dependency interaction is part of the expected behavior.
+6. Verification is not required in every unit test; use it when the interaction matters.
