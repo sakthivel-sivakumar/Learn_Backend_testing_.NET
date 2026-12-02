@@ -174,6 +174,7 @@ public class EmployeeApiTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task PostEmployee_Invalid_Returns400()
     {
+        // Arrange
         var client = await GetAuthClientAsync();
 
         var employee = new CreateEmployeeDto
@@ -184,12 +185,19 @@ public class EmployeeApiTests : IClassFixture<CustomWebApplicationFactory>
             Department = ""
         };
 
+        // Act
         var response = await client.PostAsJsonAsync(
             "/api/employees", employee);
 
+        var responseBody = await response.Content.ReadAsStringAsync();
+
+        // Assert
         Assert.Equal(
             HttpStatusCode.BadRequest,
             response.StatusCode);
+
+        Assert.Contains("errors", responseBody,StringComparison.OrdinalIgnoreCase);
+
     }
 
     [Fact]
@@ -285,5 +293,25 @@ public class EmployeeApiTests : IClassFixture<CustomWebApplicationFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetEmployees_WithInvalidToken_Returns401()
+    {
+        // Arrange
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get, "/api/employees");
+
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue(
+                "Bearer", "invalid.jwt.token");
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
     }
 }
