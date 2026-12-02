@@ -7,6 +7,7 @@ using System.IdentityModel.Tokens.Jwt;
 using EmployeeManagement.API.Data;
 using EmployeeManagement.API.DTOs;
 
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -36,60 +37,37 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             builder.UseSetting("Jwt:Issuer", "EmployeeManagement");
             builder.UseSetting("Jwt:Audience", "EmployeeManagementUsers");
             builder.UseSetting("Jwt:ExpiryMinutes", "60");
-     
+
 
         builder.ConfigureServices(services =>
         {
-            // Remove the existing database configuration.
-            var descriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
+            // Remove existing database registrations
+            services.RemoveAll<AppDbContext>();
+            services.RemoveAll<DbContextOptions<AppDbContext>>();
 
-            if (descriptor != null)
+            // Create shared in-memory SQLite connection
+            services.AddSingleton<SqliteConnection>(_ =>
             {
-                services.Remove(descriptor);
-            }
+                var connection = new SqliteConnection("DataSource=:memory:");
+                connection.Open();
+                return connection;
+            });
 
-            // Configure SQLite in-memory database.
-            _connection = new SqliteConnection("DataSource=:memory:");
-            _connection.Open();
-
-            services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlite(_connection));
-
-            // Create the test database.
-            using var serviceProvider = services.BuildServiceProvider();
-            using var scope = serviceProvider.CreateScope();
-
-            var db = scope.ServiceProvider
-                .GetRequiredService<AppDbContext>();
-
-            db.Database.EnsureCreated();
-
-            services.PostConfigure<JwtBearerOptions>(
-    JwtBearerDefaults.AuthenticationScheme,
-    options =>
-    {
-        options.Events ??= new JwtBearerEvents();
-
-        options.Events.OnAuthenticationFailed = context =>
-        {
-            Console.WriteLine(
-                $"JWT AUTH FAILED: {context.Exception}");
-
-            return Task.CompletedTask;
-        };
-    });
+            // Configure EF Core
+            services.AddDbContext<AppDbContext>((provider, options) =>
+            {
+                var connection = provider.GetRequiredService<SqliteConnection>();
+                options.UseSqlite(connection);
+            });
         });
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
-        {
-            _connection?.Dispose();
-        }
-
         base.Dispose(disposing);
+
+        if (disposing)
+            _connection?.Dispose();
     }
 }
 
@@ -213,9 +191,11 @@ public class EmployeeApiTests : IClassFixture<CustomWebApplicationFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var responseBody = await response.Content.ReadAsStringAsync();
+        var employees = await response.Content.ReadFromJsonAsync<List<EmployeeDto>>();
 
-        Assert.Contains("Sakthi", responseBody);
+        Assert.NotNull(employees);
+        Assert.NotEmpty(employees);
+        Assert.Contains(employees, e => e.Name == "Sakthi");
     }
 
     // 5. Create employee with valid JWT.
@@ -260,5 +240,100 @@ public class EmployeeApiTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(
             HttpStatusCode.BadRequest,
             response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetEmployeeById_WithToken_ReturnsEmployee()
+    {
+        // Arrange
+        var client = await GetAuthClientAsync();
+
+        // Get an existing employee ID
+        var listResponse = await client.GetAsync("/api/employees");
+        var employees = await listResponse.Content
+            .ReadFromJsonAsync<List<EmployeeDto>>();
+
+        Assert.NotNull(employees);
+        Assert.NotEmpty(employees);
+
+        var employeeId = employees[0].Id;
+
+        // Act
+        var response = await client.GetAsync(
+            $"/api/employees/{employeeId}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var employee = await response.Content
+            .ReadFromJsonAsync<EmployeeDto>();
+
+        Assert.NotNull(employee);
+        Assert.Equal(employeeId, employee.Id);
+    }
+
+    [Fact]
+    public async Task PutEmployee_WithToken_Returns200()
+    {
+        // Arrange
+        var client = await GetAuthClientAsync();
+
+        var listResponse = await client.GetAsync("/api/employees");
+        var employees = await listResponse.Content
+            .ReadFromJsonAsync<List<EmployeeDto>>();
+
+        Assert.NotNull(employees);
+        Assert.NotEmpty(employees);
+
+        var employeeId = employees[0].Id;
+
+        var updateEmployee = new UpdateEmployeeDto
+        {
+            Name = "UpdatedEmployee",
+            Email = employees[0].Email,
+            Salary = 45000,
+            Department = "HR"
+        };
+
+        // Act
+        var response = await client.PutAsJsonAsync(
+            $"/api/employees/{employeeId}",
+            updateEmployee);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteEmployee_WithToken_Returns204()
+    {
+        // Arrange
+        var client = await GetAuthClientAsync();
+
+        var createEmployee = new CreateEmployeeDto
+        {
+            Name = "DeleteTest",
+            Email = $"delete{Guid.NewGuid()}@test.com",
+            Salary = 30000,
+            Department = "IT"
+        };
+
+        var createResponse = await client.PostAsJsonAsync(
+            "/api/employees",
+            createEmployee);
+
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+
+        var createdEmployee = await createResponse.Content
+            .ReadFromJsonAsync<EmployeeDto>();
+
+        Assert.NotNull(createdEmployee);
+
+        // Act
+        var response = await client.DeleteAsync(
+            $"/api/employees/{createdEmployee.Id}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 }
