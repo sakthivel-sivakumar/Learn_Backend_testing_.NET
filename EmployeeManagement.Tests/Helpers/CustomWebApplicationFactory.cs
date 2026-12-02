@@ -16,6 +16,17 @@ public class CustomWebApplicationFactory
     {
         builder.UseEnvironment("Testing");
 
+        builder.UseEnvironment("Testing");
+
+        // JWT configuration specifically for integration tests
+        builder.UseSetting(
+            "Jwt:Key",
+            "IntegrationTestSigningKeyMustBeAtLeast32CharactersLong!");
+
+        builder.UseSetting("Jwt:Issuer", "EmployeeManagement");
+        builder.UseSetting("Jwt:Audience", "EmployeeManagementUsers");
+        builder.UseSetting("Jwt:ExpiryMinutes", "60");
+
         builder.ConfigureServices(services =>
         {
             // Remove the application's existing DbContext registrations

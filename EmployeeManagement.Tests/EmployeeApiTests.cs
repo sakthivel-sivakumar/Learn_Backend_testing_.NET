@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.IdentityModel.Tokens.Jwt;
 using EmployeeManagement.API.Data;
 using EmployeeManagement.API.DTOs;
+using EmployeeManagement.Tests.Helpers;
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Hosting;
@@ -18,58 +19,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
-
-
 namespace EmployeeManagement.Tests;
-
-public class CustomWebApplicationFactory : WebApplicationFactory<Program>
-{
-    private SqliteConnection? _connection;
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        // Provide a valid JWT key specifically for integration tests.
-      
-            builder.UseSetting(
-                            "Jwt:Key",
-                            "IntegrationTestSigningKeyMustBeAtLeast32CharactersLong!");
-
-            builder.UseSetting("Jwt:Issuer", "EmployeeManagement");
-            builder.UseSetting("Jwt:Audience", "EmployeeManagementUsers");
-            builder.UseSetting("Jwt:ExpiryMinutes", "60");
-
-
-        builder.ConfigureServices(services =>
-        {
-            // Remove existing database registrations
-            services.RemoveAll<AppDbContext>();
-            services.RemoveAll<DbContextOptions<AppDbContext>>();
-
-            // Create shared in-memory SQLite connection
-            services.AddSingleton<SqliteConnection>(_ =>
-            {
-                var connection = new SqliteConnection("DataSource=:memory:");
-                connection.Open();
-                return connection;
-            });
-
-            // Configure EF Core
-            services.AddDbContext<AppDbContext>((provider, options) =>
-            {
-                var connection = provider.GetRequiredService<SqliteConnection>();
-                options.UseSqlite(connection);
-            });
-        });
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        base.Dispose(disposing);
-
-        if (disposing)
-            _connection?.Dispose();
-    }
-}
 
 public class EmployeeApiTests : IClassFixture<CustomWebApplicationFactory>
 {
