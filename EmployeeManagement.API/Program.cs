@@ -18,6 +18,8 @@ using EmployeeManagement.API.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddProblemDetails();
+
 // 1. Controllers
 builder.Services.AddControllers();
 
@@ -80,6 +82,10 @@ builder.Services.AddAuthorization();
 
 // 8. Build application
 var app = builder.Build();
+
+app.UseExceptionHandler();
+
+
 
 // 9. Database initialization
 using (var scope = app.Services.CreateScope())
