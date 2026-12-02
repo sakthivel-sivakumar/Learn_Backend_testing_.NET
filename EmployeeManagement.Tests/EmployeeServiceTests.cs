@@ -171,4 +171,26 @@ public class EmployeeServiceTests
             Assert.False(result.Salary < 0);
         }
     }
+
+    [Fact]
+    public async Task Add_DuplicateEmailWithDifferentCaseAndSpaces_Throws()
+    {
+        // Arrange
+        var (service, connection) = CreateFreshService();
+
+        using (connection)
+        {
+            var dto = new CreateEmployeeDto
+            {
+                Name = "Duplicate User",
+                Email = " SAKTHI@test.com ",
+                Salary = 50000,
+                Department = "IT"
+            };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.AddAsync(dto));
+        }
+    }
 }
